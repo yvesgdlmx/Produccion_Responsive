@@ -3,6 +3,7 @@ import moment from "moment";
 import Heading from "../others/Heading";
 import clienteAxios from "../../../config/clienteAxios";
 import TablaSurtidoMaquina from "../others/tables/TablaSurtidoMaquina";
+import { obtenerTurnoPorHoraDeCierre } from "./obtenerTurnoPorHoraDeCierre";
 import AreaSelect from "../others/html_personalizado/AreaSelect";
 import { seccionesOrdenadas } from "../../../utilidades/SeccionesOrdenadas";
 // Función para extraer el nombre base (separa por guion) y agrupar máquinas
@@ -12,17 +13,6 @@ const subtractOneHour = (timeStr) => {
   const [hours, minutes] = timeStr.split(":").map(Number);
   const prevHour = (hours + 23) % 24;
   return String(prevHour).padStart(2, "0") + ":" + String(minutes).padStart(2, "0");
-};
-// Actualización de getTurnWithTime para diferenciar correctamente los turnos.
-// Se considera nocturno si la hora es ≥22 o <6.
-const getTurnWithTime = (timeStr) => {
-  const [h, m] = timeStr.split(":").map(Number);
-  const totalMin = h * 60 + m;
-  if (h >= 23 || totalMin <= 360) {
-    return "meta_nocturno";
-  }
-  if (totalMin > 390 && totalMin <= 870) return "meta_matutino";
-  return "meta_vespertino";
 };
 const createClosedBucketColumn = (endStr) => ({
   header: `${subtractOneHour(endStr)} - ${endStr}`,
@@ -87,7 +77,6 @@ const Totales_Tallado_Maquina2 = () => {
     if (!col.accessor.startsWith("hour_")) return true;
     const startStr = col.accessor.replace("hour_", "");
     const [h, m] = startStr.split(":").map(Number);
-    const turno = getTurnWithTime(startStr);
     let colMoment = moment(journeyStart);
     if (h < 22) {
       colMoment.add(1, "day");
@@ -177,7 +166,7 @@ const Totales_Tallado_Maquina2 = () => {
   const computeMetaAcumulada = (metas, columnKeys) => {
     return columnKeys.reduce((total, key) => {
       const timeStr = key.replace("hour_", "");
-      const turno = getTurnWithTime(timeStr);
+      const turno = obtenerTurnoPorHoraDeCierre(timeStr);
       return total + Number(metas[turno] || 0);
     }, 0);
   };
@@ -209,6 +198,7 @@ const Totales_Tallado_Maquina2 = () => {
       <AreaSelect />
       <TablaSurtidoMaquina
         columns={allColumns}
+        getTurnForHour={obtenerTurnoPorHoraDeCierre}
         finalFilteredData={finalFilteredData}
         totalsRow={totalsRow}
       />

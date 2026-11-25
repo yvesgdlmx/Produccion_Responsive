@@ -1,7 +1,7 @@
 import React from "react";
 import TablaSurtidoMaquinaMobile from "./TablaSurtidoMaquinaMobile";
-// Función para determinar el turno según la hora
-const getTurnWithTime = (timeStr) => {
+// La Línea Automática identifica sus columnas por la hora de inicio.
+const getTurnByHourStart = (timeStr) => {
   const [h, m] = timeStr.split(":").map(Number);
   if (h >= 22 || h < 6) {
     return "meta_nocturno";
@@ -11,7 +11,7 @@ const getTurnWithTime = (timeStr) => {
   return "meta_vespertino";
 };
 // Función auxiliar que retorna los totales por turno para cada registro
-const getTotalsByTurn = (row, columns) => {
+const getTotalsByTurn = (row, columns, getTurnForHour) => {
   const totals = {
     meta_nocturno: { hits: 0, meta: 0 },
     meta_matutino: { hits: 0, meta: 0 },
@@ -21,7 +21,7 @@ const getTotalsByTurn = (row, columns) => {
   const hourColumns = columns.filter((col) => col.accessor.startsWith("hour_"));
   hourColumns.forEach((col) => {
     const timeStr = col.accessor.replace("hour_", "");
-    const turno = getTurnWithTime(timeStr);
+    const turno = getTurnForHour(timeStr);
     const hits = Number(row[col.accessor] || 0);
     totals[turno].hits += hits;
     // Se asume que row.metas contiene la meta correspondiente a cada turno
@@ -30,11 +30,16 @@ const getTotalsByTurn = (row, columns) => {
   });
   return totals;
 };
-const TablaSurtidoMaquina = ({ columns, finalFilteredData, totalsRow }) => {
+const TablaSurtidoMaquina = ({
+  columns,
+  finalFilteredData,
+  totalsRow,
+  getTurnForHour = getTurnByHourStart,
+}) => {
   // Calculamos los totales generales por turno de todos los registros
   const totalTurnos = finalFilteredData.reduce(
     (acc, row) => {
-      const rowTotals = getTotalsByTurn(row, columns);
+      const rowTotals = getTotalsByTurn(row, columns, getTurnForHour);
       for (let turno in rowTotals) {
         acc[turno].hits += rowTotals[turno].hits;
         acc[turno].meta += rowTotals[turno].meta;
@@ -49,7 +54,7 @@ const TablaSurtidoMaquina = ({ columns, finalFilteredData, totalsRow }) => {
   );
   // Función para renderizar las celdas de turnos (no se modifica, son las columnas extras para nocturno, matutino y vespertino)
   const renderTurnosCells = (row) => {
-    const rowTurnos = getTotalsByTurn(row, columns);
+    const rowTurnos = getTotalsByTurn(row, columns, getTurnForHour);
     return ["meta_nocturno", "meta_matutino", "meta_vespertino"].map((turno) => {
       const { hits, meta } = rowTurnos[turno];
       const valorColor = hits >= meta ? "text-green-700" : "text-red-700";
@@ -121,7 +126,7 @@ const TablaSurtidoMaquina = ({ columns, finalFilteredData, totalsRow }) => {
                       if (col.accessor.startsWith("hour_")) {
                         // Para las columnas de horas, mostramos solo hits y en el hover se muestra la meta
                         const timeStr = col.accessor.replace("hour_", "");
-                        const turno = getTurnWithTime(timeStr);
+                        const turno = getTurnForHour(timeStr);
                         const meta = row.metas ? Number(row.metas[turno] || 0) : 0;
                         const valor = Number(row[col.accessor] || 0);
                         const valorColor =
@@ -200,7 +205,7 @@ const TablaSurtidoMaquina = ({ columns, finalFilteredData, totalsRow }) => {
                   } else if (col.accessor.startsWith("hour_")) {
                     // Para las columnas de hora en la fila de totales: solo se muestran los hits y se agrega el title con la meta total
                     const timeStr = col.accessor.replace("hour_", "");
-                    const turno = getTurnWithTime(timeStr);
+                    const turno = getTurnForHour(timeStr);
                     const metaTotal = finalFilteredData.reduce((acc, row) => {
                       const meta = row.metas ? Number(row.metas[turno] || 0) : 0;
                       return acc + meta;
@@ -258,6 +263,7 @@ const TablaSurtidoMaquina = ({ columns, finalFilteredData, totalsRow }) => {
           columns={columns}
           finalFilteredData={finalFilteredData}
           totalsRow={totalsRow}
+          getTurnForHour={getTurnForHour}
         />
       </div>
     </>

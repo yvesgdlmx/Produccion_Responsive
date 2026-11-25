@@ -3,6 +3,7 @@ import moment from "moment";
 import Heading from "../others/Heading";
 import clienteAxios from "../../../config/clienteAxios";
 import TablaSurtidoMaquina from "../others/tables/TablaSurtidoMaquina";
+import { obtenerTurnoPorHoraDeCierre } from "./obtenerTurnoPorHoraDeCierre";
 import AreaSelect from "../others/html_personalizado/AreaSelect";
 import { seccionesOrdenadas } from "../../../utilidades/SeccionesOrdenadas";
 // Función para extraer el nombre base (separando por guion)
@@ -12,16 +13,6 @@ const subtractOneHour = (timeStr) => {
   const [hours, minutes] = timeStr.split(":").map(Number);
   const prevHour = (hours + 23) % 24;
   return String(prevHour).padStart(2, "0") + ":" + String(minutes).padStart(2, "0");
-};
-// Función para determinar el turno según el tiempo
-const getTurnWithTime = (timeStr) => {
-  const [h, m] = timeStr.split(":").map(Number);
-  const totalMin = h * 60 + m;
-  if (h >= 23 || totalMin <= 360) {
-    return "meta_nocturno";
-  }
-  if (totalMin > 390 && totalMin <= 870) return "meta_matutino";
-  return "meta_vespertino";
 };
 const createClosedBucketColumn = (endStr) => ({
   header: `${subtractOneHour(endStr)} - ${endStr}`,
@@ -174,7 +165,8 @@ const Totales_Recubrimiento_Maquina2 = () => {
       <Heading title="Resumen Recubrimiento" />
       <AreaSelect />
       <TablaSurtidoMaquina 
-        columns={allColumns} 
+        columns={allColumns}
+        getTurnForHour={obtenerTurnoPorHoraDeCierre}
         finalFilteredData={finalFilteredData} 
         totalsRow={totalsRow} 
       />

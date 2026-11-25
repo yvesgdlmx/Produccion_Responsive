@@ -1,17 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon, ChevronUpIcon } from "@heroicons/react/24/solid";
-// Función para determinar el turno según la hora
-const getTurnWithTime = (timeStr) => {
-  const [h, m] = timeStr.split(":").map(Number);
-  if (h >= 22 || h < 6) {
-    return "meta_nocturno";
-  }
-  const totalMin = h * 60 + m;
-  if (totalMin >= 390 && totalMin < 870) return "meta_matutino";
-  return "meta_vespertino";
-};
 // Componente que renderiza un card colapsable (accordion) para cada registro
-const CardMobile = ({ row, columns, idx }) => {
+const CardMobile = ({ row, columns, idx, getTurnForHour }) => {
   const [isOpen, setIsOpen] = useState(false);
   const contentRef = useRef(null);
   const [height, setHeight] = useState(0);
@@ -37,7 +27,7 @@ const CardMobile = ({ row, columns, idx }) => {
   hourColumns.forEach((col) => {
     if (col.accessor.startsWith("hour_")) {
       const timeStr = col.accessor.replace("hour_", "");
-      const turno = getTurnWithTime(timeStr);
+      const turno = getTurnForHour(timeStr);
       const hits = Number(row[col.accessor] || 0);
       totalsByTurn[turno].hits += hits;
       // Se suma la meta para cada columna del turno (se asume que row.metas contiene la meta por cada hora)
@@ -83,7 +73,7 @@ const CardMobile = ({ row, columns, idx }) => {
                   let content = null;
                   if (col.accessor.startsWith("hour_")) {
                     const timeStr = col.accessor.replace("hour_", "");
-                    const turno = getTurnWithTime(timeStr);
+                    const turno = getTurnForHour(timeStr);
                     const meta = row.metas ? Number(row.metas[turno] || 0) : 0;
                     const valor = Number(row[col.accessor] || 0);
                     const valorClass =
@@ -204,11 +194,11 @@ const CardMobile = ({ row, columns, idx }) => {
     </div>
   );
 };
-const TablaSurtidoMaquinaMobile = ({ columns, finalFilteredData }) => {
+const TablaSurtidoMaquinaMobile = ({ columns, finalFilteredData, getTurnForHour }) => {
   return (
     <div>
       {finalFilteredData.map((row, idx) => (
-        <CardMobile key={idx} row={row} columns={columns} idx={idx} />
+        <CardMobile key={idx} row={row} columns={columns} idx={idx} getTurnForHour={getTurnForHour} />
       ))}
     </div>
   );
