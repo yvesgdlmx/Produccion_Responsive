@@ -1,5 +1,6 @@
 import moment from 'moment-timezone';
 import WipOperacionResumen from '../models/WipOperacionResumen.js';
+import WipOperacionResumenLenstyle from '../models/WipOperacionResumenLenstyle.js';
 import { Op } from 'sequelize';
 
 const obtenerWipPorFechaInsercion = async (req, res) => {
@@ -34,6 +35,28 @@ const obtenerWipPorFechaInsercion = async (req, res) => {
                 fecha: fechaBuscada,
                 total: 0
             });
+        }
+
+        const registrosConLenstyle = new Map();
+        for (const registro of registros) {
+            registro.conteos_lenstyle = null;
+            if (registro.lenstyle_desglosado) {
+                registro.conteos_lenstyle = { SV: {}, PRO: {} };
+                registrosConLenstyle.set(registro.id, registro.conteos_lenstyle);
+            }
+        }
+
+        if (registrosConLenstyle.size > 0) {
+            const desglose = await WipOperacionResumenLenstyle.findAll({
+                where: { resumen_id: { [Op.in]: [...registrosConLenstyle.keys()] } },
+                raw: true
+            });
+
+            for (const fila of desglose) {
+                const { resumen_id, cliente, detalle, capa, lenspick, lenstyle, cantidad } = fila;
+                const key = `${cliente}_detalle_${detalle}_${capa}_${lenspick}`;
+                registrosConLenstyle.get(resumen_id)[lenstyle][key] = cantidad;
+            }
         }
 
         res.json({

@@ -15,11 +15,13 @@ const PROCESOS = [
     'tinte',
     'auditoria_tallado',
     'auditoria_terminado',
+    'armado',
     'salida_hc',
     'salida_ar',
     'engraver',
     'sin_surtir',
     'surtido',
+    'entrada_produccion',
     'rxvalidar',
     'ar_entrada',
     'desblocking',
@@ -105,6 +107,12 @@ const WipOperacionResumen = db.define('wip_operacion_resumen', {
         type: DataTypes.INTEGER,
         allowNull: true,
         defaultValue: 0
+    },
+
+    lenstyle_desglosado: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
     },
 
     ...detalleColumns

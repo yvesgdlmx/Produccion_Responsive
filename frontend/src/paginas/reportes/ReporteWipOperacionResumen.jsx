@@ -20,6 +20,7 @@ const ReporteWipOperacionResumen = () => {
 
   const [clienteFiltro, setClienteFiltro] = useState("todos");
   const [lenspickFiltro, setLenspickFiltro] = useState("todos");
+  const [lenstyleFiltro, setLenstyleFiltro] = useState("todos");
   const [coatingFiltro, setCoatingFiltro] = useState([
     "clr",
     "cot",
@@ -39,7 +40,10 @@ const ReporteWipOperacionResumen = () => {
     {
       key: "total_surtido",
       label: "Surtido",
-      detalles: [{ key: "surtido", label: "Surtido" }],
+      detalles: [
+        { key: "surtido", label: "Surtido" },
+        { key: "entrada_produccion", label: "Entrada Producción" },
+      ],
     },
     {
       key: "total_tallado",
@@ -68,6 +72,7 @@ const ReporteWipOperacionResumen = () => {
       label: "Terminado",
       detalles: [
         { key: "auditoria_terminado", label: "Auditoría" },
+        { key: "armado", label: "Armado" },
         { key: "biselado_automatico", label: "Biselado Automático" },
         { key: "biselado_manual", label: "Biselado Manual" },
         { key: "inspeccion", label: "Inspección" },
@@ -106,6 +111,12 @@ const ReporteWipOperacionResumen = () => {
     { value: "todos", label: "Todos" },
     { value: "f", label: "F" },
     { value: "s", label: "S" },
+  ];
+
+  const lenstyleOptions = [
+    { value: "todos", label: "Todos" },
+    { value: "SV", label: "SV" },
+    { value: "PRO", label: "PRO" },
   ];
 
   const coatingOptions = [
@@ -198,6 +209,9 @@ const ReporteWipOperacionResumen = () => {
   };
 
   const obtenerTotalDetalle = (registro, detalleKey) => {
+    const conteos =
+      lenstyleFiltro === "todos" ? registro : registro.conteos_lenstyle?.[lenstyleFiltro];
+
     return getClientesFiltrados().reduce((accCliente, cliente) => {
       return (
         accCliente +
@@ -206,7 +220,7 @@ const ReporteWipOperacionResumen = () => {
             accCoating +
             getLenspicksFiltrados().reduce((accLenspick, lenspick) => {
               const key = `${cliente}_detalle_${detalleKey}_${coating}_${lenspick}`;
-              return accLenspick + (Number(registro[key]) || 0);
+              return accLenspick + (Number(conteos?.[key]) || 0);
             }, 0)
           );
         }, 0)
@@ -261,6 +275,14 @@ const ReporteWipOperacionResumen = () => {
 
   const fechaCapitalizada =
     fechaFormateada.charAt(0).toUpperCase() + fechaFormateada.slice(1);
+
+  const bloquesVisibles = datosAPI.map((bloque) => {
+    const datos = lenstyleFiltro === "todos"
+      ? bloque.datos
+      : bloque.datos.filter((registro) => registro.conteos_lenstyle);
+
+    return { ...bloque, datos, sinDatosLenstyle: bloque.datos.length - datos.length };
+  });
 
   const anioOptions = Array.from({ length: 3 }, (_, i) => {
     const year = new Date().getFullYear() - i;
@@ -343,7 +365,7 @@ const ReporteWipOperacionResumen = () => {
             </div>
           ) : (
             <div className="mx-auto mt-6 space-y-5 sm:mt-8 sm:space-y-6">
-              {datosAPI.map((bloque) => (
+              {bloquesVisibles.map((bloque) => (
                 <div
                   key={bloque.hora}
                   className="overflow-hidden rounded-lg bg-white shadow-md transition-all duration-300 hover:shadow-lg sm:rounded-xl"
@@ -369,6 +391,7 @@ const ReporteWipOperacionResumen = () => {
                           </div>
 
                           <button
+                            disabled={bloque.datos.length === 0}
                             onClick={() => toggleExpansion(bloque.hora)}
                             className="shrink-0 rounded-full p-2 text-slate-500 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-700"
                             title={
@@ -398,12 +421,12 @@ const ReporteWipOperacionResumen = () => {
                               Filtros del resumen
                             </p>
                             <p className="text-xs text-slate-500">
-                              Ajusta los totales por cliente, tipo F/S y capa.
+                              Ajusta los totales por cliente, tipo F/S, capa y estilo.
                             </p>
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                           <div className="min-w-0">
                             <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">
                               Cliente
@@ -456,62 +479,90 @@ const ReporteWipOperacionResumen = () => {
                               hideSelectedOptions={false}
                             />
                           </div>
+
+                          <div className="min-w-0">
+                            <label htmlFor={`lenstyle-${bloque.hora}`} className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">
+                              Estilo
+                            </label>
+                            <SelectWipDiario
+                              inputId={`lenstyle-${bloque.hora}`}
+                              options={lenstyleOptions}
+                              value={lenstyleOptions.find(
+                                (option) => option.value === lenstyleFiltro
+                              )}
+                              onChange={(option) =>
+                                setLenstyleFiltro(option?.value ?? "todos")
+                              }
+                            />
+                          </div>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 xl:grid-cols-9">
-                        {columnasPrincipales.map((columna) => (
-                          <div
-                            key={`${bloque.hora}_${columna.key}_resumen`}
-                            className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 transition-all duration-300 hover:border-slate-300 hover:shadow-md sm:p-4"
-                          >
-                            <span className="block truncate text-xs font-medium text-slate-500 sm:text-sm">
-                              {columna.label}
-                            </span>
-                            <div className="mt-1 text-xl font-bold text-slate-800 sm:text-2xl">
-                              {formatNumber(
-                                obtenerTotalColumna(bloque, columna.key)
-                              )}
+                      {bloque.sinDatosLenstyle > 0 && (
+                        <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                          {bloque.datos.length === 0
+                            ? "Sin datos de estilo para esta captura."
+                            : "Los totales excluyen los registros sin datos de estilo."}
+                        </p>
+                      )}
+
+                      {bloque.datos.length > 0 && (
+                        <>
+                          <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 xl:grid-cols-9">
+                            {columnasPrincipales.map((columna) => (
+                              <div
+                                key={`${bloque.hora}_${columna.key}_resumen`}
+                                className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 transition-all duration-300 hover:border-slate-300 hover:shadow-md sm:p-4"
+                              >
+                                <span className="block truncate text-xs font-medium text-slate-500 sm:text-sm">
+                                  {columna.label}
+                                </span>
+                                <div className="mt-1 text-xl font-bold text-slate-800 sm:text-2xl">
+                                  {formatNumber(
+                                    obtenerTotalColumna(bloque, columna.key)
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+
+                            <div className="min-w-0 rounded-lg border border-slate-300 bg-slate-600 p-3 text-white transition-all duration-300 hover:bg-slate-700 hover:shadow-md xs:col-span-2 sm:col-span-1 sm:p-4">
+                              <span className="block truncate text-xs font-medium text-slate-100 sm:text-sm">
+                                Total General
+                              </span>
+                              <div className="mt-1 text-xl font-bold sm:text-2xl">
+                                {formatNumber(obtenerTotalGeneralBloque(bloque))}
+                              </div>
                             </div>
                           </div>
-                        ))}
 
-                        <div className="min-w-0 rounded-lg border border-slate-300 bg-slate-600 p-3 text-white transition-all duration-300 hover:bg-slate-700 hover:shadow-md xs:col-span-2 sm:col-span-1 sm:p-4">
-                          <span className="block truncate text-xs font-medium text-slate-100 sm:text-sm">
-                            Total General
-                          </span>
-                          <div className="mt-1 text-xl font-bold sm:text-2xl">
-                            {formatNumber(obtenerTotalGeneralBloque(bloque))}
+                          <div
+                            className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                              expandidos[bloque.hora]
+                                ? "max-h-[2400px] opacity-100"
+                                : "max-h-0 opacity-0"
+                            }`}
+                          >
+                            <TablaWipOperacionResumen
+                              bloque={bloque}
+                              columnasPrincipales={columnasPrincipales}
+                              formatNumber={formatNumber}
+                              getFechaCorta={getFechaCorta}
+                              obtenerTotalDetalle={obtenerTotalDetalle}
+                              obtenerTotalFila={obtenerTotalFila}
+                              obtenerTotalColumna={obtenerTotalColumna}
+                              obtenerTotalColumnaRegistro={
+                                obtenerTotalColumnaRegistro
+                              }
+                              obtenerTotalDetalleColumna={
+                                obtenerTotalDetalleColumna
+                              }
+                              obtenerTotalGeneralBloque={
+                                obtenerTotalGeneralBloque
+                              }
+                            />
                           </div>
-                        </div>
-                      </div>
-
-                      <div
-                        className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                          expandidos[bloque.hora]
-                            ? "max-h-[2400px] opacity-100"
-                            : "max-h-0 opacity-0"
-                        }`}
-                      >
-                        <TablaWipOperacionResumen
-                          bloque={bloque}
-                          columnasPrincipales={columnasPrincipales}
-                          formatNumber={formatNumber}
-                          getFechaCorta={getFechaCorta}
-                          obtenerTotalDetalle={obtenerTotalDetalle}
-                          obtenerTotalFila={obtenerTotalFila}
-                          obtenerTotalColumna={obtenerTotalColumna}
-                          obtenerTotalColumnaRegistro={
-                            obtenerTotalColumnaRegistro
-                          }
-                          obtenerTotalDetalleColumna={
-                            obtenerTotalDetalleColumna
-                          }
-                          obtenerTotalGeneralBloque={
-                            obtenerTotalGeneralBloque
-                          }
-                        />
-                      </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
